@@ -1,8 +1,8 @@
 """
 Preprocesamiento posterior a la extracción.
 
-Orden: geografía, fecha, género, cantidad unitaria, edad y las reglas
-de cada dataset. Los tres hurtos quedan en un solo dataframe.
+Orden: geografía, fecha, categorías de texto, género, cantidad unitaria,
+edad y las reglas de cada dataset. Los tres hurtos quedan en un solo dataframe.
 """
 
 import pandas as pd
@@ -17,7 +17,9 @@ from config.metadatos import (
     COLUMNA_EDAD_QUINQUENAL,
     COLUMNAS_CONSTANTES,
     COLUMNAS_EDAD_OMITIDAS,
+    COLUMNAS_CATEGORIA_FIJA,
     COLUMNAS_GEOGRAFIA_OMITIDAS,
+    EQUIVALENCIAS_CATEGORIA,
     DATASET_HURTO,
     DATASETS_HURTO,
     EDAD_MAYOR_MENOR,
@@ -103,6 +105,7 @@ ALIASES_MUNICIPIO = {
     "CALI": MUNICIPIO_CALI,
 }
 FRENTE = ("municipio", "codigo_dane", "anio", "mes", "dia_semana")
+QUITAR_TILDES = str.maketrans("ÁÉÍÓÚÜ", "AEIOUU")
 
 
 class Preprocessor:
@@ -130,6 +133,7 @@ class Preprocessor:
         df = df.copy()
         df = _normalizar_geografia(df)
         df = _normalizar_fecha(nombre, df)
+        df = _normalizar_categorias(df)
         df = _normalizar_genero(df)
         df = _eliminar_cantidad_unitaria(df)
         df = _normalizar_edad(df)
@@ -158,7 +162,7 @@ def _normalizar_geografia(df: pd.DataFrame) -> pd.DataFrame:
     for columna in COLUMNAS_MUNICIPIO:
         if columna not in df.columns:
             continue
-        municipios = df[columna].replace(ALIASES_MUNICIPIO)
+        municipios = _alias_municipio(df[columna])
         if es_cali is not None:
             municipios = municipios.mask(es_cali, MUNICIPIO_CALI)
         df[columna] = municipios
@@ -173,9 +177,47 @@ def _normalizar_geografia(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _alias_municipio(serie: pd.Series) -> pd.Series:
+    """«CALI» y «Cali (CT)» quedan en Cali. El resto conserva su texto, ya recortado."""
+    texto = serie.astype("string").str.strip()
+    aliases = {clave.upper(): valor for clave, valor in ALIASES_MUNICIPIO.items()}
+    return texto.str.upper().map(aliases).fillna(texto)
+
+
 def _compactar_centro_poblado(serie: pd.Series) -> pd.Series:
     texto = serie.astype("string").str.replace(r"\s+", " ", regex=True).str.strip()
-    return texto.str.replace("Centro poblado(", "Centro poblado (", regex=False)
+    return texto.str.replace(r"(?i)centro poblado\(", "Centro poblado (", regex=True)
+
+
+def _normalizar_categorias(df: pd.DataFrame) -> pd.DataFrame:
+    """Unifica mayúsculas, tildes, puntuación y equivalencias confirmadas."""
+    for columna in df.columns:
+        if columna in COLUMNAS_CATEGORIA_FIJA or not _es_texto(df[columna]):
+            continue
+        texto = (
+            df[columna]
+            .astype("string")
+            .str.replace(r"\s+", " ", regex=True)
+            .str.strip()
+            .str.upper()
+            .str.translate(QUITAR_TILDES)
+        )
+        texto = _homogeneizar_puntuacion(texto).replace(EQUIVALENCIAS_CATEGORIA)
+        df[columna] = texto.mask(texto.eq(""), pd.NA)
+    return df
+
+
+def _homogeneizar_puntuacion(texto: pd.Series) -> pd.Series:
+    """Un espacio antes de '(' y después de la coma. El resto del texto no cambia."""
+    texto = texto.str.replace(r"\s*,\s*", ", ", regex=True)
+    texto = texto.str.replace(r"\s*\(\s*", " (", regex=True)
+    texto = texto.str.replace(r"\s*\)\s*", ")", regex=True)
+    texto = texto.str.replace(r"\)(?=[A-Z0-9])", ") ", regex=True)
+    return texto.str.replace(r"\s+", " ", regex=True).str.strip()
+
+
+def _es_texto(serie: pd.Series) -> bool:
+    return pd.api.types.is_string_dtype(serie) or pd.api.types.is_object_dtype(serie)
 
 
 def _normalizar_fecha(nombre: str, df: pd.DataFrame) -> pd.DataFrame:

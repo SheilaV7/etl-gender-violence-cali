@@ -6,6 +6,45 @@ CODIGO_DANE_CALI = "76001"
 MUNICIPIO_CALI = "Cali"
 GENERO_NO_REPORTADO = "NO REPORTADO"
 
+# El texto categórico se publica en mayúsculas, sin espacios de más y sin
+# tildes (ÁÉÍÓÚÜ → AEIOUU; la Ñ se conserva). La puntuación se homogeneiza
+# (espacio antes de "(" y después de la coma) y las equivalencias de abajo
+# unen redacciones del mismo concepto. NULL no se reescribe como
+# "SIN INFORMACION". Estas columnas ya salen en una forma fija.
+COLUMNAS_CATEGORIA_FIJA = (
+    "municipio",
+    "codigo_dane",
+    "anio",
+    "mes",
+    "dia_semana",
+)
+
+# Clave ya normalizada (mayúsculas, sin tildes, puntuación homogénea) → valor publicado.
+# tipo_de_hurto no tiene entrada: se deja con el prefijo "ARTÍCULO 239.".
+EQUIVALENCIAS_CATEGORIA = {
+    "CORTOCONTUNDENTE": "CORTO CONTUNDENTE",
+    "CORTO PUNZANTE": "CORTOPUNZANTE",
+    "CORTOPUNZANTES": "CORTOPUNZANTE",
+    "ARMA BLANCA / CORTOPUNZANTE": "CORTOPUNZANTE",
+    "VEHICULO SERVICIO PARTICULAR": "VEHICULO DE SERVICIO PARTICULAR",
+    "ESTABLECIMIENTO COMERCIAL (TIENDA, CENTRO COMERCIAL, ALMACEN)": (
+        "ESTABLECIMIENTO COMERCIAL (TIENDA, CENTRO COMERCIAL, ALMACEN, PLAZA DE MERCADO)"
+    ),
+    "VIOLENCIA A NINOS, NINAS Y ADOLESCENTES": "VIOLENCIA CONTRA NINOS, NINAS Y ADOLESCENTES",
+    "VIOLENCIA EN NINOS, NINAS Y ADOLESCENTES": "VIOLENCIA CONTRA NINOS, NINAS Y ADOLESCENTES",
+    "VIOLENCIA AL ADULTO MAYOR": "VIOLENCIA CONTRA EL ADULTO MAYOR",
+    "ECONOMICAS": "VIOLENCIA ECONOMICA",
+    "VENGANZA O AJUSTE DE CUENTAS": "AJUSTE DE CUENTAS",
+    "AJUSTE DE CUENTAS - VENGANZA": "AJUSTE DE CUENTAS",
+    "OTRA": "OTRO",
+    "ATRACO CALLEJERO O INTENTO DE": "ATRACO CALLEJERO",
+    "HOMOSEXUAL (LESBIANA-GAY)": "HOMOSEXUAL",
+    "PISCINA, JACUZZI (ESTABLECIMINETOS TURISTICOS)": (
+        "PISCINA Y JACUZZI (ESTABLECIMIENTOS TURISTICOS, RECREATIVOS, DEPORTIVOS)"
+    ),
+    "AGENTE O MECANISMO EXPLOSIVO": "AGENTES Y MECANISMO EXPLOSIVO",
+}
+
 # El corte ya es Cali. Localidad no trae otro valor que "Sin información".
 COLUMNAS_GEOGRAFIA_OMITIDAS = (
     "departamento",
